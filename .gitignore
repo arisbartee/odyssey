@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Bun compile intermediates
+*.bun-build
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Biome
+.biome/
+
+# Test artifacts
+temp-integration-test/
+temp-test-dir/
+

@@ -1,0 +1,24 @@
+{
+  "name": "odyssey",
+  "version": "0.1.0",
+  "description": "Lightweight directory navigation TUI",
+  "type": "module",
+  "main": "src/main.ts",
+  "scripts": {
+    "dev": "bun run src/main.ts",
+    "test": "bun test",
+    "typecheck": "bunx tsc --noEmit",
+    "lint": "bunx @biomejs/biome check ./src ./tests",
+    "lint:fix": "bunx @biomejs/biome check --write ./src ./tests",
+    "format": "bunx @biomejs/biome format --write ./src ./tests",
+    "check": "bun run typecheck && bun run lint",
+    "clean": "rm -rf dist",
+    "build": "bun run clean && mkdir -p dist && bun build ./src/main.ts --compile --outfile dist/odyssey; rm -f .*.bun-build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^20.11.0",
+    "bun-types": "^1.0.25",
+    "typescript": "^5.3.3"
+  }
+}
