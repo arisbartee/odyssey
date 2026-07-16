@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build and Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run Typecheck and Lint
+        run: bun run check
+
+      - name: Run Tests
+        run: bun run test
+
+      - name: Build Standalone Binaries
+        run: |
+          mkdir -p dist/bin/darwin-arm64 dist/bin/darwin-x64
+          
+          echo "Compiling for bun-darwin-arm64..."
+          bun build ./src/main.ts --compile --target=bun-darwin-arm64 --outfile=dist/bin/darwin-arm64/odyssey
+          
+          echo "Compiling for bun-darwin-x64..."
+          bun build ./src/main.ts --compile --target=bun-darwin-x64 --outfile=dist/bin/darwin-x64/odyssey
+
+      - name: Package Assets
+        run: |
+          chmod +x dist/bin/darwin-arm64/odyssey \
+                   dist/bin/darwin-x64/odyssey
+          
+          cd dist/bin
+          
+          echo "Packaging macOS Apple Silicon..."
+          tar -czf ../odyssey-darwin-arm64.tar.gz -C darwin-arm64 odyssey
+          
+          echo "Packaging macOS Intel..."
+          tar -czf ../odyssey-darwin-x64.tar.gz -C darwin-x64 odyssey
+          
+          cd ..
+          
+          echo "Generating SHA256 checksums..."
+          sha256sum odyssey-darwin-arm64.tar.gz \
+                    odyssey-darwin-x64.tar.gz > sha256sums.txt
+          
+          cat sha256sums.txt
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/odyssey-darwin-arm64.tar.gz
+            dist/odyssey-darwin-x64.tar.gz
+            dist/sha256sums.txt
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
