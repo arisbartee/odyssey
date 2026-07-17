@@ -1,15 +1,10 @@
 import { ALTERNATE_SCREEN_OFF, ALTERNATE_SCREEN_ON, CURSOR_HIDE, CURSOR_SHOW } from './ansi.ts';
 import { Navigator } from './navigator.ts';
 import { getVisibleHeight, renderFrame } from './renderer.ts';
+import type { KeyEvent } from '../types.ts';
 
 /**
  * Orchestrates the TUI lifecycle by composing Navigator (state) and Renderer (output).
- *
- * Responsibilities:
- * - Manages the alternate screen buffer and cursor visibility
- * - Listens for terminal resize events
- * - Delegates navigation commands to Navigator
- * - Delegates rendering to the pure renderFrame function
  */
 export class Screen {
   private navigator: Navigator;
@@ -17,10 +12,17 @@ export class Screen {
   private terminalHeight = 24;
   private onConfirmCallback: (dirPath: string) => void;
   private onCancelCallback: () => void;
+  private asciiMode = false;
 
-  constructor(initialDir: string, onConfirm: (dirPath: string) => void, onCancel: () => void) {
+  constructor(
+    initialDir: string,
+    onConfirm: (dirPath: string) => void,
+    onCancel: () => void,
+    asciiMode = false
+  ) {
     this.onConfirmCallback = onConfirm;
     this.onCancelCallback = onCancel;
+    this.asciiMode = asciiMode;
 
     this.updateTerminalSize();
     this.navigator = new Navigator(initialDir);
@@ -30,13 +32,12 @@ export class Screen {
   /**
    * Initializes the alternate screen buffer, hides the cursor,
    * binds the resize listener, and renders the first frame.
-   *
-   * Note: We write the UI to stderr because stdout is captured
-   * by the shell wrapper function (e.g. `dest=$(ody)`).
    */
   public init(): void {
     process.stderr.write(ALTERNATE_SCREEN_ON);
     process.stderr.write(CURSOR_HIDE);
+    // Fill background with Slate Dark (#0B0F19)
+    process.stderr.write('\u001b[48;2;11;15;25m\u001b[2J');
     process.stderr.on('resize', this.handleResize);
     this.render();
   }
@@ -49,6 +50,74 @@ export class Screen {
     process.stderr.removeListener('resize', this.handleResize);
     process.stderr.write(CURSOR_SHOW);
     process.stderr.write(ALTERNATE_SCREEN_OFF);
+  }
+
+  // --- Input Router ---
+
+  public handleInput(event: KeyEvent): void {
+    const state = this.navigator.state;
+    if (state.searchActive) {
+      switch (event.action) {
+        case 'UP':
+          this.navigator.moveUp();
+          this.render();
+          break;
+        case 'DOWN':
+          this.navigator.moveDown();
+          this.render();
+          break;
+        case 'ENTER':
+          this.confirm();
+          break;
+        case 'ESCAPE':
+          this.navigator.exitSearch();
+          this.render();
+          break;
+        case 'BACKSPACE':
+          this.navigator.updateSearchQuery(state.searchQuery.slice(0, -1));
+          this.render();
+          break;
+        case 'QUIT':
+          this.cancel();
+          break;
+        case 'CHAR':
+          if (event.char) {
+            this.navigator.updateSearchQuery(state.searchQuery + event.char);
+            this.render();
+          }
+          break;
+      }
+    } else {
+      switch (event.action) {
+        case 'UP':
+          this.navigateUp();
+          break;
+        case 'DOWN':
+          this.navigateDown();
+          break;
+        case 'LEFT':
+          this.navigateLeft();
+          break;
+        case 'RIGHT':
+          this.navigateRight();
+          break;
+        case 'ENTER':
+          this.confirm();
+          break;
+        case 'ESCAPE':
+        case 'QUIT':
+          this.cancel();
+          break;
+        case 'CHAR':
+          if (event.char === 'q' || event.char === 'Q') {
+            this.cancel();
+          } else if (event.char === '/') {
+            this.navigator.enterSearch();
+            this.render();
+          }
+          break;
+      }
+    }
   }
 
   // --- Navigation Commands ---
@@ -78,7 +147,14 @@ export class Screen {
   }
 
   public confirm(): void {
-    this.onConfirmCallback(this.navigator.getCurrentDir());
+    const state = this.navigator.state;
+    // When confirming path in search mode, select the highlighted match path
+    const selected = state.items[state.selectedIndex];
+    if (selected) {
+      this.onConfirmCallback(selected.absolutePath);
+    } else {
+      this.onConfirmCallback(this.navigator.getCurrentDir());
+    }
   }
 
   public cancel(): void {
@@ -99,7 +175,12 @@ export class Screen {
   };
 
   private render(): void {
-    const frame = renderFrame(this.navigator.state, this.terminalWidth, this.terminalHeight);
+    const frame = renderFrame(
+      this.navigator.state,
+      this.terminalWidth,
+      this.terminalHeight,
+      this.asciiMode
+    );
     process.stderr.write(frame);
   }
 }

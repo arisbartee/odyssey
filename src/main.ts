@@ -36,13 +36,15 @@ switch (command.type) {
     process.stdout.write(`${VERSION}\n`);
     process.exit(0);
     break;
-  case 'tui':
-    runInteractiveTui();
+  case 'tui': {
+    const envAscii = process.env.ODYSSEY_ASCII === '1' || process.env.NO_NERD_FONTS === '1';
+    runInteractiveTui(command.asciiMode || envAscii);
     break;
+  }
 }
 
 // --- Interactive TUI Mode ---
-function runInteractiveTui(): void {
+function runInteractiveTui(asciiMode: boolean): void {
   const initialDir = process.cwd();
 
   const screen = new Screen(
@@ -56,6 +58,7 @@ function runInteractiveTui(): void {
       screen.cleanup();
       process.exit(0);
     },
+    asciiMode
   );
 
   // Initialize raw mode and render screen
@@ -69,31 +72,8 @@ function runInteractiveTui(): void {
   process.stdin.setEncoding('utf8');
 
   const onData = (keyBuffer: Buffer | string) => {
-    for (const action of decodeKeys(keyBuffer)) {
-      switch (action) {
-        case 'UP':
-          screen.navigateUp();
-          break;
-        case 'DOWN':
-          screen.navigateDown();
-          break;
-        case 'LEFT':
-          screen.navigateLeft();
-          break;
-        case 'RIGHT':
-          screen.navigateRight();
-          break;
-        case 'ENTER':
-          screen.confirm();
-          break;
-        case 'ESCAPE':
-        case 'QUIT':
-          screen.cancel();
-          break;
-        default:
-          // Ignore other keys
-          break;
-      }
+    for (const event of decodeKeys(keyBuffer)) {
+      screen.handleInput(event);
     }
   };
 

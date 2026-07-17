@@ -11,10 +11,10 @@ describe('TUI Renderer', () => {
   test('getVisibleHeight helper', () => {
     expect(getVisibleHeight(24)).toBe(19);
     expect(getVisibleHeight(10)).toBe(5);
-    expect(getVisibleHeight(4)).toBe(1); // Min value is 1
+    expect(getVisibleHeight(4)).toBe(1);
   });
 
-  test('renders frames correctly', () => {
+  test('renders 3-column frame correctly (Nerd Fonts)', () => {
     const dummyState: NavigatorState = {
       currentDir: '/home/user/project',
       items: [
@@ -24,30 +24,59 @@ describe('TUI Renderer', () => {
       ],
       selectedIndex: 1, // 'src' is selected
       scrollOffset: 0,
+      searchActive: false,
+      searchQuery: '',
     };
 
     const frame = renderFrame(dummyState, 80, 10);
 
-    // Verify ANSI sequences or content features
     expect(frame).toContain('ODYSSEY');
     expect(frame).toContain('/home/user/project');
 
-    // Contains folder listings
-    expect(frame).toContain('📁 ..');
-    expect(frame).toContain('📁 src');
-    expect(frame).toContain('📄 README.md');
+    // Contains folder listing
+    expect(frame).toContain('src');
+    expect(frame).toContain('README.md');
 
-    // 'src' is selected, so it should have the cursor '▸'
-    expect(frame).toContain('▸ 📁 src');
+    // Headers should contain columns
+    expect(frame).toContain('PARENTS');
+    expect(frame).toContain('CONTENTS');
+    expect(frame).toContain('PREVIEW');
+  });
 
-    // '..' is not selected, so it should have normal listing spaces
-    expect(frame).toContain('   📁 ../');
+  test('renders 3-column frame correctly (ASCII Fallback)', () => {
+    const dummyState: NavigatorState = {
+      currentDir: '/home/user/project',
+      items: [
+        { name: '..', absolutePath: '/home/user', isDirectory: true },
+        { name: 'src', absolutePath: '/home/user/project/src', isDirectory: true },
+        { name: 'README.md', absolutePath: '/home/user/project/README.md', isDirectory: false },
+      ],
+      selectedIndex: 1,
+      scrollOffset: 0,
+      searchActive: false,
+      searchQuery: '',
+    };
 
-    // Status bar is present
-    expect(frame).toContain('Navigate');
-    expect(frame).toContain('Parent');
-    expect(frame).toContain('Open');
-    expect(frame).toContain('Select');
-    expect(frame).toContain('Quit');
+    const frame = renderFrame(dummyState, 80, 10, true);
+
+    expect(frame).toContain('ODYSSEY');
+    expect(frame).toContain('[D] src');
+    expect(frame).toContain('[F] README.md');
+  });
+
+  test('renders search overlay correctly', () => {
+    const dummyState: NavigatorState = {
+      currentDir: '/home/user/project',
+      items: [
+        { name: 'README.md', absolutePath: '/home/user/project/README.md', isDirectory: false },
+      ],
+      selectedIndex: 0,
+      scrollOffset: 0,
+      searchActive: true,
+      searchQuery: 'read',
+    };
+
+    const frame = renderFrame(dummyState, 80, 12);
+    expect(frame).toContain('SEARCH: read');
   });
 });

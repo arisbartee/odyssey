@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { FSItem } from '../types.ts';
+import type { FSItem, FileMetadata } from '../types.ts';
 
 /**
  * Reads a directory and returns its sorted contents.
@@ -76,4 +76,28 @@ export function getDirectoryItems(dirPath: string): FSItem[] {
   }
 
   return items;
+}
+
+/**
+ * Returns metadata details for a file to show in the preview pane.
+ */
+export function getFileMetadata(absolutePath: string): FileMetadata | null {
+  try {
+    const stats = fs.statSync(absolutePath);
+
+    // Human-readable permissions snippet
+    const mode = stats.mode;
+    const r = (mode & 0o400) ? 'r' : '-';
+    const w = (mode & 0o200) ? 'w' : '-';
+    const x = (mode & 0o100) ? 'x' : '-';
+
+    return {
+      sizeBytes: stats.size,
+      lastModified: stats.mtime,
+      isDirectory: stats.isDirectory(),
+      permissions: `${r}${w}${x}`,
+    };
+  } catch {
+    return null;
+  }
 }

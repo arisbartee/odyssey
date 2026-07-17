@@ -13,18 +13,26 @@ describe('key parsing', () => {
     expect(parseKey('\r')).toBe('ENTER');
     expect(parseKey('\n')).toBe('ENTER');
     expect(parseKey('\u001b')).toBe('ESCAPE');
-    expect(parseKey('q')).toBe('QUIT');
-    expect(parseKey('Q')).toBe('QUIT');
     expect(parseKey('\u0003')).toBe('QUIT');
+    expect(parseKey('\u007f')).toBe('BACKSPACE');
+    expect(parseKey('\b')).toBe('BACKSPACE');
   });
 
-  test('decodes unknown keys', () => {
-    expect(parseKey('x')).toBe('UNKNOWN');
-    expect(parseKey('123')).toBe('UNKNOWN');
+  test('decodes character keys', () => {
+    const keys = Array.from(decodeKeys('aB/'));
+    expect(keys).toEqual([
+      { action: 'CHAR', char: 'a' },
+      { action: 'CHAR', char: 'B' },
+      { action: 'CHAR', char: '/' },
+    ]);
   });
 
   test('decodes multiple coalesced keys', () => {
     const keys = Array.from(decodeKeys('\u001b[A\u001b[B\r'));
-    expect(keys).toEqual(['UP', 'DOWN', 'ENTER']);
+    expect(keys).toEqual([
+      { action: 'UP' },
+      { action: 'DOWN' },
+      { action: 'ENTER' },
+    ]);
   });
 });

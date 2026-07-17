@@ -6,10 +6,14 @@ import type { CliCommand } from '../types.ts';
  */
 export function parseArgs(argv: string[]): CliCommand {
   const args = argv.slice(2);
-  const first = args[0];
+
+  // Check if --ascii flag is present anywhere
+  const asciiMode = args.includes('--ascii');
+  const cleanArgs = args.filter((arg) => arg !== '--ascii');
+  const first = cleanArgs[0];
 
   if (first === 'init') {
-    const shell = args[1];
+    const shell = cleanArgs[1];
     if (!shell) {
       // Missing shell argument — we still return the init command with empty string
       // so the caller can produce the appropriate error message
@@ -26,5 +30,5 @@ export function parseArgs(argv: string[]): CliCommand {
     return { type: 'version' };
   }
 
-  return { type: 'tui' };
+  return { type: 'tui', asciiMode };
 }

@@ -5,8 +5,14 @@
  * reads as named operations rather than opaque escape strings.
  */
 
-// --- Terminal Mode Controls ---
+// --- Theme Colors ---
+export const COLOR_BG_DARK = '#0B0F19';    // Slate Dark
+export const COLOR_FG_IVORY = '#F8FAFC';   // Bright Ivory
+export const COLOR_FG_MUTED = '#475569';   // Muted Slate
+export const COLOR_FG_FROST = '#38BDF8';   // Frost Blue
+export const COLOR_FG_INDIGO = '#818CF8';  // Warp Indigo
 
+export const RESET = `\u001b[0m\u001b[48;2;11;15;25m`; // Resets attributes and forces background color
 export const ALTERNATE_SCREEN_ON = '\u001b[?1049h';
 export const ALTERNATE_SCREEN_OFF = '\u001b[?1049l';
 export const CURSOR_HIDE = '\u001b[?25l';
@@ -15,45 +21,31 @@ export const CURSOR_HOME = '\u001b[H';
 export const CLEAR_LINE = '\u001b[K';
 
 // --- Text Style Codes ---
-
-export const RESET = '\u001b[0m';
 export const BOLD = '\u001b[1m';
 export const DIM = '\u001b[2m';
 export const INVERTED = '\u001b[7m';
 
-// --- Color Codes ---
+// --- Color Helpers ---
+export function hexToFg(hex: string): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `\u001b[38;2;${r};${g};${b}m`;
+}
 
-export const CYAN = '\u001b[36m';
-export const WHITE = '\u001b[37m';
+export function hexToBg(hex: string): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `\u001b[48;2;${r};${g};${b}m`;
+}
 
 // --- Composite Style Helpers ---
 
-/** Bold + inverted + cyan (used for selected directory rows and the title badge). */
-export function boldInvertedCyan(text: string): string {
-  return `\u001b[1;7;36m${text}${RESET}`;
-}
-
-/** Bold + inverted + white (used for selected file rows). */
-export function boldInvertedWhite(text: string): string {
-  return `\u001b[1;7;37m${text}${RESET}`;
-}
-
-/** Bold + cyan (used for unselected directory names). */
-export function boldCyan(text: string): string {
-  return `\u001b[1;36m${text}${RESET}`;
-}
-
-/** Dim (used for unselected file names). */
-export function dim(text: string): string {
-  return `${DIM}${text}${RESET}`;
-}
-
-/** Bold (used for the directory path in the header). */
 export function bold(text: string): string {
   return `${BOLD}${text}${RESET}`;
 }
 
-/** Inverted dim (used for the footer status bar). */
-export function invertedDim(text: string): string {
-  return `\u001b[7;90m${text}${RESET}`;
+export function dim(text: string): string {
+  return `${hexToFg(COLOR_FG_MUTED)}${text}${RESET}`;
 }

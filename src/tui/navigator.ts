@@ -10,6 +10,8 @@ export interface NavigatorState {
   readonly items: readonly FSItem[];
   readonly selectedIndex: number;
   readonly scrollOffset: number;
+  readonly searchActive: boolean;
+  readonly searchQuery: string;
 }
 
 /**
@@ -21,9 +23,15 @@ export interface NavigatorState {
 export class Navigator {
   private _currentDir: string;
   private _items: FSItem[] = [];
+  private _filteredItems: FSItem[] = [];
   private _selectedIndex = 0;
   private _scrollOffset = 0;
   private _visibleHeight = 19; // default, updated by setVisibleHeight()
+  private _normalVisibleHeight = 19;
+
+  private _searchActive = false;
+  private _searchQuery = '';
+  private _savedSelectedIndex = 0;
 
   constructor(initialDir: string) {
     this._currentDir = path.resolve(initialDir);
@@ -34,15 +42,20 @@ export class Navigator {
   get state(): NavigatorState {
     return {
       currentDir: this._currentDir,
-      items: this._items,
+      items: this._searchActive ? this._filteredItems : this._items,
       selectedIndex: this._selectedIndex,
       scrollOffset: this._scrollOffset,
+      searchActive: this._searchActive,
+      searchQuery: this._searchQuery,
     };
   }
 
   /** Updates the number of visible rows available for the item list. */
   setVisibleHeight(height: number): void {
-    this._visibleHeight = Math.max(1, height);
+    this._normalVisibleHeight = Math.max(1, height);
+    if (!this._searchActive) {
+      this._visibleHeight = this._normalVisibleHeight;
+    }
     this.adjustScroll();
   }
 
@@ -58,7 +71,8 @@ export class Navigator {
 
   /** Moves the selection cursor down by one. Returns true if state changed. */
   moveDown(): boolean {
-    if (this._selectedIndex < this._items.length - 1) {
+    const list = this._searchActive ? this._filteredItems : this._items;
+    if (this._selectedIndex < list.length - 1) {
       this._selectedIndex++;
       this.adjustScroll();
       return true;
@@ -72,6 +86,7 @@ export class Navigator {
    * Returns true if state changed.
    */
   moveToParent(): boolean {
+    if (this._searchActive) return false;
     const parentDir = path.dirname(this._currentDir);
     if (parentDir !== this._currentDir) {
       const exitingDirName = path.basename(this._currentDir);
@@ -88,6 +103,7 @@ export class Navigator {
    * Returns true if state changed.
    */
   enterSelected(): boolean {
+    if (this._searchActive) return false;
     const selected = this._items[this._selectedIndex];
     if (selected?.isDirectory) {
       if (selected.name === '..') {
@@ -103,6 +119,45 @@ export class Navigator {
   /** Returns the currently viewed directory path (the confirm target). */
   getCurrentDir(): string {
     return this._currentDir;
+  }
+
+  // --- Search Overlay Methods ---
+
+  enterSearch(): void {
+    if (this._searchActive) return;
+    this._searchActive = true;
+    this._searchQuery = '';
+    this._filteredItems = this._items.filter(item => item.name !== '..');
+    this._savedSelectedIndex = this._selectedIndex;
+    this._selectedIndex = 0;
+    this._scrollOffset = 0;
+    this._visibleHeight = 4; // Display 4 rows in search overlay scroll area
+    this.adjustScroll();
+  }
+
+  exitSearch(): void {
+    if (!this._searchActive) return;
+    this._searchActive = false;
+    this._searchQuery = '';
+    this._selectedIndex = Math.min(this._savedSelectedIndex, this._items.length - 1);
+    if (this._selectedIndex < 0) this._selectedIndex = 0;
+    this._visibleHeight = this._normalVisibleHeight;
+    this._scrollOffset = 0;
+    this.adjustScroll();
+  }
+
+  updateSearchQuery(query: string): void {
+    if (!this._searchActive) return;
+    this._searchQuery = query;
+    const q = query.toLowerCase();
+
+    // Fuzzy/substring matching on directory items
+    this._filteredItems = this._items.filter(
+      (item) => item.name !== '..' && item.name.toLowerCase().includes(q)
+    );
+    this._selectedIndex = 0;
+    this._scrollOffset = 0;
+    this.adjustScroll();
   }
 
   /**
@@ -131,5 +186,6 @@ export class Navigator {
     } else if (this._selectedIndex >= this._scrollOffset + this._visibleHeight) {
       this._scrollOffset = this._selectedIndex - this._visibleHeight + 1;
     }
+    if (this._scrollOffset < 0) this._scrollOffset = 0;
   }
 }

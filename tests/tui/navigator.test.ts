@@ -28,7 +28,6 @@ describe('Navigator state machine', () => {
     const { currentDir, items, selectedIndex, scrollOffset } = nav.state;
 
     expect(currentDir).toBe(tempDir);
-    // items should be: ".." (since tempDir has a parent in the workspace), "a-dir", "b-dir", "file-1.txt", "file-2.txt"
     const names = items.map((i) => i.name);
     expect(names).toContain('..');
     expect(names).toContain('a-dir');
@@ -36,7 +35,6 @@ describe('Navigator state machine', () => {
     expect(names).toContain('file-1.txt');
     expect(names).toContain('file-2.txt');
 
-    // Highlights first non-parent item if possible (which should be "a-dir" at index 1)
     const parentIdx = items.findIndex((i) => i.name === '..');
     if (parentIdx === 0 && items.length > 1) {
       expect(selectedIndex).toBe(1);
@@ -50,13 +48,11 @@ describe('Navigator state machine', () => {
     const nav = new Navigator(tempDir);
     const itemsCount = nav.state.items.length;
 
-    // Move to the end
     for (let i = 0; i < itemsCount * 2; i++) {
       nav.moveDown();
     }
     expect(nav.state.selectedIndex).toBe(itemsCount - 1);
 
-    // Move back to the top
     for (let i = 0; i < itemsCount * 2; i++) {
       nav.moveUp();
     }
@@ -66,12 +62,9 @@ describe('Navigator state machine', () => {
   test('enters directory and navigates to parent', () => {
     const nav = new Navigator(tempDir);
 
-    // Find the index of "a-dir"
     const aDirIdx = nav.state.items.findIndex((item) => item.name === 'a-dir');
     expect(aDirIdx).toBeGreaterThanOrEqual(0);
 
-    // Set selection index to "a-dir"
-    // We can move selection down/up to match
     while (nav.state.selectedIndex < aDirIdx) {
       nav.moveDown();
     }
@@ -79,44 +72,59 @@ describe('Navigator state machine', () => {
       nav.moveUp();
     }
 
-    // Enter "a-dir"
     const entered = nav.enterSelected();
     expect(entered).toBe(true);
     expect(nav.state.currentDir).toBe(path.join(tempDir, 'a-dir'));
 
-    // Move back to parent
     const movedToParent = nav.moveToParent();
     expect(movedToParent).toBe(true);
     expect(nav.state.currentDir).toBe(tempDir);
 
-    // It should highlight "a-dir" (the directory we just exited)
     expect(nav.state.items[nav.state.selectedIndex]?.name).toBe('a-dir');
   });
 
   test('scroll window adjustments', () => {
     const nav = new Navigator(tempDir);
-    nav.setVisibleHeight(2); // Only 2 items visible
+    nav.setVisibleHeight(2);
 
-    // Force selection to index 0
     while (nav.state.selectedIndex > 0) {
       nav.moveUp();
     }
     expect(nav.state.scrollOffset).toBe(0);
 
-    // Move to index 1: scrollOffset should still be 0 because selectedIndex (1) < scrollOffset (0) + visibleHeight (2)
     nav.moveDown();
     expect(nav.state.scrollOffset).toBe(0);
 
-    // Move to index 2: scrollOffset should scroll down to 1 to keep index 2 visible
     nav.moveDown();
     expect(nav.state.scrollOffset).toBe(1);
 
-    // Move back to index 1: scrollOffset should scroll up to 1 (it is already 1)
     nav.moveUp();
     expect(nav.state.scrollOffset).toBe(1);
 
-    // Move back to index 0: scrollOffset should scroll up to 0
     nav.moveUp();
     expect(nav.state.scrollOffset).toBe(0);
+  });
+
+  test('search mode operations', () => {
+    const nav = new Navigator(tempDir);
+    expect(nav.state.searchActive).toBe(false);
+
+    nav.enterSearch();
+    expect(nav.state.searchActive).toBe(true);
+    expect(nav.state.searchQuery).toBe('');
+
+    nav.updateSearchQuery('file');
+    expect(nav.state.searchQuery).toBe('file');
+    
+    const matchNames = nav.state.items.map((i) => i.name);
+    expect(matchNames).toContain('file-1.txt');
+    expect(matchNames).toContain('file-2.txt');
+    expect(matchNames).not.toContain('a-dir');
+
+    expect(nav.state.selectedIndex).toBe(0);
+
+    nav.exitSearch();
+    expect(nav.state.searchActive).toBe(false);
+    expect(nav.state.searchQuery).toBe('');
   });
 });

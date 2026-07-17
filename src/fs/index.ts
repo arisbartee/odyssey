@@ -1,2 +1,2 @@
-export { getDirectoryItems } from './directory.ts';
-export type { FSItem } from '../types.ts';
+export { getDirectoryItems, getFileMetadata } from './directory.ts';
+export type { FSItem, FileMetadata } from '../types.ts';

@@ -1,5 +1,5 @@
 /** Application version — single source of truth. */
-export const VERSION = '0.1.0';
+export const VERSION = '0.5.0';
 
 /** Returns the help text for the CLI. */
 export function getHelpText(): string {
@@ -10,6 +10,8 @@ export function getHelpText(): string {
     '  odyssey init <shell> Print shell integration code\n' +
     '  odyssey --help       Show this help message\n' +
     '  odyssey --version    Show version\n\n' +
+    'Options:\n' +
+    '  --ascii              Force ASCII iconography mode (no Nerd Fonts)\n\n' +
     'Shell setup:\n' +
     '  Add to ~/.zshrc:   eval "$(odyssey init zsh)"\n' +
     '  Add to ~/.bashrc:  eval "$(odyssey init bash)"\n' +

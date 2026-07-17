@@ -1,52 +1,60 @@
-import type { KeyAction } from '../types.ts';
+import type { KeyEvent, KeyAction } from '../types.ts';
 
 /**
- * Decodes a raw terminal input buffer/string, yielding individual KeyActions.
- * This handles coalesced keys correctly when multiple keys are sent in a single chunk.
+ * Decodes a raw terminal input buffer/string, yielding individual KeyEvents.
+ * This handles printable characters as well as control codes.
  */
-export function* decodeKeys(buffer: Buffer | string): Generator<KeyAction> {
+export function* decodeKeys(buffer: Buffer | string): Generator<KeyEvent> {
   const str = typeof buffer === 'string' ? buffer : buffer.toString('utf-8');
 
   let i = 0;
   while (i < str.length) {
-    if (str.charCodeAt(i) === 27) {
+    const code = str.charCodeAt(i);
+
+    if (code === 27) {
       // '\u001b' (Escape)
       // Check for arrow keys: Esc + '[' + 'A'/'B'/'C'/'D'
       if (i + 2 < str.length && str[i + 1] === '[') {
-        const code = str[i + 2];
-        if (code === 'A') {
-          yield 'UP';
+        const arrow = str[i + 2];
+        if (arrow === 'A') {
+          yield { action: 'UP' };
           i += 3;
           continue;
         }
-        if (code === 'B') {
-          yield 'DOWN';
+        if (arrow === 'B') {
+          yield { action: 'DOWN' };
           i += 3;
           continue;
         }
-        if (code === 'C') {
-          yield 'RIGHT';
+        if (arrow === 'C') {
+          yield { action: 'RIGHT' };
           i += 3;
           continue;
         }
-        if (code === 'D') {
-          yield 'LEFT';
+        if (arrow === 'D') {
+          yield { action: 'LEFT' };
           i += 3;
           continue;
         }
       }
-      // If it's a standalone Esc key
-      yield 'ESCAPE';
+      // Standalone Esc key
+      yield { action: 'ESCAPE' };
+      i++;
+    } else if (code === 13 || code === 10) {
+      yield { action: 'ENTER' };
+      i++;
+    } else if (code === 127 || code === 8) {
+      yield { action: 'BACKSPACE' };
+      i++;
+    } else if (code === 3) {
+      yield { action: 'QUIT' };
       i++;
     } else {
       const char = str[i];
-      if (char === '\r' || char === '\n') {
-        yield 'ENTER';
-      } else if (char === 'q' || char === 'Q' || char === '\u0003') {
-        // q, Q, or Ctrl+C
-        yield 'QUIT';
+      if (code >= 32 && code <= 126) {
+        yield { action: 'CHAR', char };
       } else {
-        yield 'UNKNOWN';
+        yield { action: 'UNKNOWN' };
       }
       i++;
     }
@@ -54,10 +62,10 @@ export function* decodeKeys(buffer: Buffer | string): Generator<KeyAction> {
 }
 
 /**
- * Legacy compatibility wrapper for parsing a single key.
+ * Legacy compatibility wrapper for parsing a single key action.
  */
 export function parseKey(buffer: Buffer | string): KeyAction {
   const generator = decodeKeys(buffer);
   const result = generator.next();
-  return result.done ? 'UNKNOWN' : result.value;
+  return result.done ? 'UNKNOWN' : result.value.action;
 }
